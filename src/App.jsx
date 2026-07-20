@@ -1,75 +1,82 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useEffect, useMemo, useState } from 'react'
 import { supabase } from './supabase'
 import './App.css'
+
+const asCount = (value) => Math.max(0, Math.floor(Number(value) || 0))
+const formatCount = (value) => new Intl.NumberFormat('zh-TW').format(value)
 
 function App() {
   const [session, setSession] = useState(null)
   const [profile, setProfile] = useState(null)
+  const [profiles, setProfiles] = useState({})
   const [records, setRecords] = useState([])
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
-  const [title, setTitle] = useState('')
-  const [content, setContent] = useState('')
+  const [scriptureCount, setScriptureCount] = useState('')
+  const [prostrationCount, setProstrationCount] = useState('')
   const [editingId, setEditingId] = useState(null)
+  const [editScripture, setEditScripture] = useState('')
+  const [editProstration, setEditProstration] = useState('')
   const [message, setMessage] = useState('')
   const [loading, setLoading] = useState(false)
 
   const loadData = useCallback(async (userId) => {
     setLoading(true)
-
-    const [profileResult, recordsResult] = await Promise.all([
+    const [profileResult, recordsResult, profilesResult] = await Promise.all([
       supabase.from('profiles').select('display_name, role').eq('id', userId).single(),
       supabase
         .from('records')
-        .select('id, user_id, title, content, created_at, updated_at')
+        .select('id, user_id, scripture_count, prostration_count, created_at, updated_at')
         .order('created_at', { ascending: false }),
+      supabase.from('profiles').select('id, display_name'),
     ])
-
     setLoading(false)
 
-    if (profileResult.error) {
-      setMessage(`讀取帳號資料失敗：${profileResult.error.message}`)
-      return
-    }
-
-    if (recordsResult.error) {
-      setMessage(`讀取紀錄失敗：${recordsResult.error.message}`)
+    const error = profileResult.error || recordsResult.error || profilesResult.error
+    if (error) {
+      setMessage(`讀取資料失敗：${error.message}`)
       return
     }
 
     setProfile(profileResult.data)
     setRecords(recordsResult.data ?? [])
+    setProfiles(
+      Object.fromEntries((profilesResult.data ?? []).map((item) => [item.id, item.display_name])),
+    )
   }, [])
 
   useEffect(() => {
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session)
-    })
-
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
     const {
       data: { subscription },
-    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession)
-    })
-
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => setSession(nextSession))
     return () => subscription.unsubscribe()
   }, [])
 
   useEffect(() => {
-    if (session?.user) {
-      loadData(session.user.id)
-    } else {
+    if (session?.user) loadData(session.user.id)
+    else {
       setProfile(null)
       setRecords([])
     }
   }, [session, loadData])
 
+  const totals = useMemo(
+    () => records.reduce(
+      (sum, record) => ({
+        scripture: sum.scripture + record.scripture_count,
+        prostration: sum.prostration + record.prostration_count,
+      }),
+      { scripture: 0, prostration: 0 },
+    ),
+    [records],
+  )
+
   async function signUp(event) {
     event.preventDefault()
     setLoading(true)
     setMessage('')
-
     const { error } = await supabase.auth.signUp({
       email,
       password,
@@ -78,7 +85,6 @@ function App() {
         emailRedirectTo: new URL(import.meta.env.BASE_URL, window.location.origin).href,
       },
     })
-
     setLoading(false)
     setMessage(error ? `註冊失敗：${error.message}` : '註冊成功，請前往信箱確認帳號。')
   }
@@ -87,11 +93,9 @@ function App() {
     event.preventDefault()
     setLoading(true)
     setMessage('')
-
     const { error } = await supabase.auth.signInWithPassword({ email, password })
-
     setLoading(false)
-    setMessage(error ? `登入失敗：${error.message}` : '登入成功！')
+    setMessage(error ? `登入失敗：${error.message}` : '登入成功。')
   }
 
   async function signOut() {
@@ -99,112 +103,109 @@ function App() {
     setMessage('已登出')
   }
 
-  function resetForm() {
-    setTitle('')
-    setContent('')
-    setEditingId(null)
-  }
-
-  async function saveRecord(event) {
+  async function addRecord(event) {
     event.preventDefault()
-    if (!title.trim()) return
-
-    setLoading(true)
-    setMessage('')
-
-    const payload = {
-      title: title.trim(),
-      content: content.trim(),
-      updated_at: new Date().toISOString(),
-    }
-
-    const { error } = editingId
-      ? await supabase.from('records').update(payload).eq('id', editingId)
-      : await supabase.from('records').insert({
-          ...payload,
-          user_id: session.user.id,
-        })
-
-    setLoading(false)
-
-    if (error) {
-      setMessage(`儲存失敗：${error.message}`)
+    const scripture = asCount(scriptureCount)
+    const prostration = asCount(prostrationCount)
+    if (scripture === 0 && prostration === 0) {
+      setMessage('請至少輸入一個大於 0 的數字。')
       return
     }
 
-    setMessage(editingId ? '紀錄已更新。' : '紀錄已新增。')
-    resetForm()
+    setLoading(true)
+    setMessage('')
+    const { error } = await supabase.from('records').insert({
+      user_id: session.user.id,
+      title: '修行紀錄',
+      content: '',
+      scripture_count: scripture,
+      prostration_count: prostration,
+    })
+    setLoading(false)
+
+    if (error) {
+      setMessage(`新增失敗：${error.message}`)
+      return
+    }
+
+    setScriptureCount('')
+    setProstrationCount('')
+    setMessage('紀錄已加入累計。')
     await loadData(session.user.id)
   }
 
-  function startEditing(record) {
+  async function updateCounts(id, scripture, prostration, successMessage = '紀錄已更新。') {
+    setLoading(true)
+    setMessage('')
+    const { error } = await supabase
+      .from('records')
+      .update({
+        scripture_count: asCount(scripture),
+        prostration_count: asCount(prostration),
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', id)
+    setLoading(false)
+
+    if (error) {
+      setMessage(`更新失敗：${error.message}`)
+      return
+    }
+
+    setEditingId(null)
+    setMessage(successMessage)
+    await loadData(session.user.id)
+  }
+
+  function beginEdit(record) {
     setEditingId(record.id)
-    setTitle(record.title)
-    setContent(record.content ?? '')
-    window.scrollTo({ top: 0, behavior: 'smooth' })
+    setEditScripture(String(record.scripture_count))
+    setEditProstration(String(record.prostration_count))
+  }
+
+  async function addToRecord(record, field, amount) {
+    const scripture = field === 'scripture'
+      ? record.scripture_count + amount
+      : record.scripture_count
+    const prostration = field === 'prostration'
+      ? record.prostration_count + amount
+      : record.prostration_count
+    await updateCounts(record.id, scripture, prostration, `已累加 ${formatCount(amount)}。`)
   }
 
   async function deleteRecord(record) {
-    if (!window.confirm(`確定刪除「${record.title}」嗎？`)) return
-
+    if (!window.confirm('確定刪除這筆修行紀錄嗎？')) return
     setLoading(true)
     const { error } = await supabase.from('records').delete().eq('id', record.id)
     setLoading(false)
-
     if (error) {
       setMessage(`刪除失敗：${error.message}`)
       return
     }
-
-    if (editingId === record.id) resetForm()
     setMessage('紀錄已刪除。')
     await loadData(session.user.id)
   }
 
   if (!session) {
     return (
-      <main className="page centered">
-        <section className="card auth-card">
-          <h1>共用紀錄網站</h1>
-          <p className="muted">註冊或登入後管理自己的紀錄</p>
-
+      <main className="auth-page">
+        <section className="auth-hero">
+          <div className="lotus" aria-hidden="true">❋</div>
+          <p className="eyebrow">每日修持 · 步步累積</p>
+          <h1>修行日誌</h1>
+          <p className="auth-intro">安住當下，記錄每一次誦經與禮拜。</p>
+        </section>
+        <section className="panel auth-card">
+          <h2>登入紀錄</h2>
           <form className="form-stack">
-            <label>
-              顯示名稱
-              <input
-                type="text"
-                value={displayName}
-                onChange={(event) => setDisplayName(event.target.value)}
-                placeholder="你的名稱"
-              />
-            </label>
-            <label>
-              Email
-              <input
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                placeholder="name@example.com"
-                required
-              />
-            </label>
-            <label>
-              密碼
-              <input
-                type="password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                placeholder="至少 6 個字元"
-                minLength="6"
-                required
-              />
-            </label>
+            <label>顯示名稱<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="註冊時填寫" /></label>
+            <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required /></label>
+            <label>密碼<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 個字元" minLength="6" required /></label>
             <div className="actions">
               <button type="submit" onClick={signIn} disabled={loading}>登入</button>
-              <button type="submit" className="secondary" onClick={signUp} disabled={loading}>註冊</button>
+              <button type="submit" className="outline" onClick={signUp} disabled={loading}>註冊</button>
             </div>
           </form>
-
           {message && <p className="message">{message}</p>}
         </section>
       </main>
@@ -217,68 +218,84 @@ function App() {
     <main className="page">
       <header className="topbar">
         <div>
-          <h1>共用紀錄網站</h1>
-          <p className="muted">
+          <p className="eyebrow">修行日誌</p>
+          <h1>今天，也穩穩地前進</h1>
+          <p className="welcome">
             {profile?.display_name || session.user.email}
-            <span className={`badge ${isAdmin ? 'admin' : ''}`}>
-              {isAdmin ? '管理員' : '一般使用者'}
-            </span>
+            <span className={`badge ${isAdmin ? 'admin' : ''}`}>{isAdmin ? '管理員' : '修行者'}</span>
           </p>
         </div>
-        <button className="secondary compact" onClick={signOut}>登出</button>
+        <button className="text-button" onClick={signOut}>登出</button>
       </header>
 
-      <section className="card editor-card">
-        <h2>{editingId ? '編輯紀錄' : '新增紀錄'}</h2>
-        <form className="form-stack" onSubmit={saveRecord}>
-          <label>
-            標題
-            <input
-              value={title}
-              onChange={(event) => setTitle(event.target.value)}
-              placeholder="輸入紀錄標題"
-              maxLength="120"
-              required
-            />
-          </label>
-          <label>
-            內容
-            <textarea
-              value={content}
-              onChange={(event) => setContent(event.target.value)}
-              placeholder="輸入紀錄內容"
-              rows="5"
-            />
-          </label>
-          <div className="actions form-actions">
-            <button type="submit" disabled={loading}>{editingId ? '儲存修改' : '新增紀錄'}</button>
-            {editingId && <button type="button" className="secondary" onClick={resetForm}>取消</button>}
-          </div>
-        </form>
+      <section className="totals" aria-label="累計總數">
+        <article className="total-card scripture">
+          <div className="total-icon">經</div>
+          <div><p>誦經累計</p><strong>{formatCount(totals.scripture)}</strong><span>遍</span></div>
+        </article>
+        <article className="total-card prostration">
+          <div className="total-icon">禮</div>
+          <div><p>磕頭累計</p><strong>{formatCount(totals.prostration)}</strong><span>次</span></div>
+        </article>
       </section>
 
-      <section className="records-section">
+      <section className="panel add-panel">
+        <div className="panel-heading">
+          <div><p className="eyebrow">新增紀錄</p><h2>記下今日修持</h2></div>
+          <span className="date-chip">{new Date().toLocaleDateString('zh-TW')}</span>
+        </div>
+        <form className="count-form" onSubmit={addRecord}>
+          <label><span>誦經</span><div className="number-field"><input type="number" min="0" step="1" value={scriptureCount} onChange={(e) => setScriptureCount(e.target.value)} placeholder="0" /><em>遍</em></div></label>
+          <label><span>磕頭</span><div className="number-field"><input type="number" min="0" step="1" value={prostrationCount} onChange={(e) => setProstrationCount(e.target.value)} placeholder="0" /><em>次</em></div></label>
+          <button type="submit" className="add-button" disabled={loading}>加入累計</button>
+        </form>
+        {message && <p className="message">{message}</p>}
+      </section>
+
+      <section className="history-section">
         <div className="section-heading">
-          <h2>{isAdmin ? '所有使用者紀錄' : '我的紀錄'}</h2>
-          <button className="ghost compact" onClick={() => loadData(session.user.id)} disabled={loading}>重新整理</button>
+          <div><p className="eyebrow">歷程</p><h2>{isAdmin ? '所有人的修行紀錄' : '我的修行紀錄'}</h2></div>
+          <button className="text-button" onClick={() => loadData(session.user.id)} disabled={loading}>重新整理</button>
         </div>
 
-        {message && <p className="message">{message}</p>}
-        {!loading && records.length === 0 && <div className="empty">目前還沒有紀錄。</div>}
+        {!loading && records.length === 0 && <div className="empty">尚無紀錄，從今天開始累積。</div>}
 
-        <div className="record-grid">
+        <div className="record-list">
           {records.map((record) => (
-            <article className="record-card" key={record.id}>
-              <div className="record-meta">
-                <time>{new Date(record.created_at).toLocaleString('zh-TW')}</time>
-                {isAdmin && <span title={record.user_id}>使用者：{record.user_id.slice(0, 8)}…</span>}
+            <article className="record-row" key={record.id}>
+              <div className="record-info">
+                <time>{new Date(record.created_at).toLocaleDateString('zh-TW', { year: 'numeric', month: 'long', day: 'numeric' })}</time>
+                <span>{new Date(record.created_at).toLocaleTimeString('zh-TW', { hour: '2-digit', minute: '2-digit' })}</span>
+                {isAdmin && <span className="user-name">{profiles[record.user_id] || `${record.user_id.slice(0, 8)}…`}</span>}
               </div>
-              <h3>{record.title}</h3>
-              <p>{record.content || '（沒有內容）'}</p>
-              <div className="record-actions">
-                <button className="ghost compact" onClick={() => startEditing(record)}>編輯</button>
-                <button className="danger compact" onClick={() => deleteRecord(record)}>刪除</button>
-              </div>
+
+              {editingId === record.id ? (
+                <div className="edit-area">
+                  <label>誦經<input type="number" min="0" value={editScripture} onChange={(e) => setEditScripture(e.target.value)} /></label>
+                  <label>磕頭<input type="number" min="0" value={editProstration} onChange={(e) => setEditProstration(e.target.value)} /></label>
+                  <button onClick={() => updateCounts(record.id, editScripture, editProstration)}>儲存</button>
+                  <button className="text-button" onClick={() => setEditingId(null)}>取消</button>
+                </div>
+              ) : (
+                <>
+                  <div className="count-cell">
+                    <span>誦經</span><strong>{formatCount(record.scripture_count)}</strong><small>遍</small>
+                    <div className="quick-add">
+                      {[1, 10, 100].map((amount) => <button key={amount} onClick={() => addToRecord(record, 'scripture', amount)}>+{amount}</button>)}
+                    </div>
+                  </div>
+                  <div className="count-cell">
+                    <span>磕頭</span><strong>{formatCount(record.prostration_count)}</strong><small>次</small>
+                    <div className="quick-add">
+                      {[1, 10, 100].map((amount) => <button key={amount} onClick={() => addToRecord(record, 'prostration', amount)}>+{amount}</button>)}
+                    </div>
+                  </div>
+                  <div className="row-actions">
+                    <button className="edit-button" onClick={() => beginEdit(record)}>更改</button>
+                    <button className="delete-button" onClick={() => deleteRecord(record)}>刪除</button>
+                  </div>
+                </>
+              )}
             </article>
           ))}
         </div>
