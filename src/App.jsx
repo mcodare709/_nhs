@@ -228,6 +228,29 @@ function App() {
         <button className="text-button" onClick={signOut}>登出</button>
       </header>
 
+      <section className="campaign" aria-labelledby="summer-campaign-title">
+        <div className="campaign-decoration" aria-hidden="true">☀</div>
+        <div className="campaign-copy">
+          <p className="eyebrow">誠字班暑期接龍活動</p>
+          <h2 id="summer-campaign-title">暑假來運動囉！</h2>
+          <p>
+            誠字班號召大家在暑假期間，跟著老師一起「動滋動」！不用上健身房，也不用擔心汗流浹背，
+            邀請大家在家優雅地叩首、誦經，讓每一份心力都成為伙食團向前的助力。
+          </p>
+          <p>
+            願伙食團上下同心，向上天祈求新學期撥轉有緣學弟妹參與迎新與崇青社活動，
+            並祈願求道、開法會的因緣早日成熟。
+          </p>
+          <p className="campaign-note">
+            即日起至 8/31，邀請大家一同接龍叩首運動。次數不限、量力而為，在家準備軟墊、朝窗外叩首即可。
+          </p>
+        </div>
+        <div className="campaign-goals" aria-label="活動募集目標">
+          <div><strong>30,000</strong><span>次叩首</span></div>
+          <div><strong>1,000</strong><span>遍彌勒救苦真經</span></div>
+        </div>
+      </section>
+
       <section className="totals" aria-label="累計總數">
         <article className="total-card scripture">
           <div className="total-icon">經</div>
