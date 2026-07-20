@@ -98,7 +98,7 @@ function App() {
       },
     })
     setLoading(false)
-    setMessage(error ? `註冊失敗：${error.message}` : '註冊成功，請前往信箱確認帳號。')
+    setMessage(error ? `註冊失敗：${error.message}` : '註冊資料已送出！請前往 Email 信箱點擊確認連結，再回來登入；若沒有看到，請檢查垃圾郵件。')
   }
 
   async function signIn(event) {
@@ -255,6 +255,12 @@ function App() {
             <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => changeAuthMode('register')}>註冊</button>
           </div>
           <h2>{authMode === 'login' ? '歡迎回來' : '建立修行帳號'}</h2>
+          {authMode === 'register' && (
+            <div className="auth-notice">
+              <span aria-hidden="true">✉</span>
+              <p><strong>可以使用 Gmail 註冊</strong>送出後請到 Email 信箱點擊確認連結，完成確認後才可登入。</p>
+            </div>
+          )}
           <form className="form-stack" onSubmit={authMode === 'login' ? signIn : signUp}>
             {authMode === 'register' && <label>顯示名稱<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="你的名稱" required /></label>}
             <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required /></label>
