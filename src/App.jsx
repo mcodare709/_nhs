@@ -231,7 +231,7 @@ function App() {
     return (
       <main className="auth-page">
         <section className="auth-hero">
-          <div className="lotus" aria-hidden="true">❋</div>
+          <img className="auth-logo" src={`${import.meta.env.BASE_URL}club-logo.png`} alt="國北護崇青社社徽" />
           <p className="eyebrow">每日修持 · 步步累積</p>
           <h1>修行日誌</h1>
           <p className="auth-intro">安住當下，記錄每一次誦經與叩首。</p>
@@ -258,13 +258,16 @@ function App() {
   return (
     <main className="page">
       <header className="topbar">
-        <div>
-          <p className="eyebrow">修行日誌</p>
-          <h1>今天，也穩穩地前進</h1>
-          <p className="welcome">
-            {profile?.display_name || session.user.email}
-            <span className={`badge ${isAdmin ? 'admin' : ''}`}>{isAdmin ? '管理員' : '修行者'}</span>
-          </p>
+        <div className="brand-block">
+          <img className="header-logo" src={`${import.meta.env.BASE_URL}club-logo.png`} alt="國北護崇青社社徽" />
+          <div>
+            <p className="eyebrow">修行日誌</p>
+            <h1>今天，也穩穩地前進</h1>
+            <p className="welcome">
+              {profile?.display_name || session.user.email}
+              <span className={`badge ${isAdmin ? 'admin' : ''}`}>{isAdmin ? '管理員' : '修行者'}</span>
+            </p>
+          </div>
         </div>
         <button className="text-button" onClick={signOut}>登出</button>
       </header>
