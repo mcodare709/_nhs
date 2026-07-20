@@ -4,6 +4,11 @@ import './App.css'
 
 const asCount = (value) => Math.max(0, Math.floor(Number(value) || 0))
 const formatCount = (value) => new Intl.NumberFormat('zh-TW').format(value)
+const csvCell = (value) => {
+  let text = String(value ?? '')
+  if (/^[=+\-@]/.test(text)) text = `'${text}`
+  return `"${text.replaceAll('"', '""')}"`
+}
 
 function App() {
   const [session, setSession] = useState(null)
@@ -186,6 +191,42 @@ function App() {
     await loadData(session.user.id)
   }
 
+  function exportForExcel() {
+    const generatedAt = new Date()
+    const rows = [
+      ['修行紀錄報表'],
+      ['匯出時間', generatedAt.toLocaleString('zh-TW')],
+      ['誦經總計（遍）', totals.scripture],
+      ['叩首總計（次）', totals.prostration],
+      [],
+      ['日期', '時間', '使用者', '帳號 ID', '誦經（遍）', '叩首（次）'],
+      ...records.map((record) => {
+        const createdAt = new Date(record.created_at)
+        return [
+          createdAt.toLocaleDateString('zh-TW'),
+          createdAt.toLocaleTimeString('zh-TW'),
+          profiles[record.user_id] || '未設定名稱',
+          record.user_id,
+          record.scripture_count,
+          record.prostration_count,
+        ]
+      }),
+    ]
+
+    const csv = `\uFEFF${rows.map((row) => row.map(csvCell).join(',')).join('\r\n')}`
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+    const url = URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    const date = generatedAt.toISOString().slice(0, 10)
+    link.href = url
+    link.download = `修行紀錄_${date}.csv`
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    URL.revokeObjectURL(url)
+    setMessage('Excel 報表已匯出。')
+  }
+
   if (!session) {
     return (
       <main className="auth-page">
@@ -278,7 +319,10 @@ function App() {
       <section className="history-section">
         <div className="section-heading">
           <div><p className="eyebrow">歷程</p><h2>{isAdmin ? '所有人的修行紀錄' : '我的修行紀錄'}</h2></div>
-          <button className="text-button" onClick={() => loadData(session.user.id)} disabled={loading}>重新整理</button>
+          <div className="section-actions">
+            {isAdmin && <button className="export-button" onClick={exportForExcel} disabled={loading || records.length === 0}>匯出 Excel</button>}
+            <button className="text-button" onClick={() => loadData(session.user.id)} disabled={loading}>重新整理</button>
+          </div>
         </div>
 
         {!loading && records.length === 0 && <div className="empty">尚無紀錄，從今天開始累積。</div>}
