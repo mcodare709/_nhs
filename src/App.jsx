@@ -193,7 +193,7 @@ function App() {
           <div className="lotus" aria-hidden="true">❋</div>
           <p className="eyebrow">每日修持 · 步步累積</p>
           <h1>修行日誌</h1>
-          <p className="auth-intro">安住當下，記錄每一次誦經與禮拜。</p>
+          <p className="auth-intro">安住當下，記錄每一次誦經與叩首。</p>
         </section>
         <section className="panel auth-card">
           <h2>登入紀錄</h2>
@@ -235,7 +235,7 @@ function App() {
         </article>
         <article className="total-card prostration">
           <div className="total-icon">禮</div>
-          <div><p>磕頭累計</p><strong>{formatCount(totals.prostration)}</strong><span>次</span></div>
+          <div><p>叩首累計</p><strong>{formatCount(totals.prostration)}</strong><span>次</span></div>
         </article>
       </section>
 
@@ -246,7 +246,7 @@ function App() {
         </div>
         <form className="count-form" onSubmit={addRecord}>
           <label><span>誦經</span><div className="number-field"><input type="number" min="0" step="1" value={scriptureCount} onChange={(e) => setScriptureCount(e.target.value)} placeholder="0" /><em>遍</em></div></label>
-          <label><span>磕頭</span><div className="number-field"><input type="number" min="0" step="1" value={prostrationCount} onChange={(e) => setProstrationCount(e.target.value)} placeholder="0" /><em>次</em></div></label>
+          <label><span>叩首</span><div className="number-field"><input type="number" min="0" step="1" value={prostrationCount} onChange={(e) => setProstrationCount(e.target.value)} placeholder="0" /><em>次</em></div></label>
           <button type="submit" className="add-button" disabled={loading}>加入累計</button>
         </form>
         {message && <p className="message">{message}</p>}
@@ -272,7 +272,7 @@ function App() {
               {editingId === record.id ? (
                 <div className="edit-area">
                   <label>誦經<input type="number" min="0" value={editScripture} onChange={(e) => setEditScripture(e.target.value)} /></label>
-                  <label>磕頭<input type="number" min="0" value={editProstration} onChange={(e) => setEditProstration(e.target.value)} /></label>
+                  <label>叩首<input type="number" min="0" value={editProstration} onChange={(e) => setEditProstration(e.target.value)} /></label>
                   <button onClick={() => updateCounts(record.id, editScripture, editProstration)}>儲存</button>
                   <button className="text-button" onClick={() => setEditingId(null)}>取消</button>
                 </div>
@@ -285,7 +285,7 @@ function App() {
                     </div>
                   </div>
                   <div className="count-cell">
-                    <span>磕頭</span><strong>{formatCount(record.prostration_count)}</strong><small>次</small>
+                    <span>叩首</span><strong>{formatCount(record.prostration_count)}</strong><small>次</small>
                     <div className="quick-add">
                       {[1, 10, 100].map((amount) => <button key={amount} onClick={() => addToRecord(record, 'prostration', amount)}>+{amount}</button>)}
                     </div>
