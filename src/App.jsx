@@ -18,6 +18,9 @@ function App() {
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [authMode, setAuthMode] = useState('login')
   const [scriptureCount, setScriptureCount] = useState('')
   const [prostrationCount, setProstrationCount] = useState('')
   const [editingId, setEditingId] = useState(null)
@@ -80,6 +83,10 @@ function App() {
 
   async function signUp(event) {
     event.preventDefault()
+    if (password !== confirmPassword) {
+      setMessage('兩次輸入的密碼不一致，請重新確認。')
+      return
+    }
     setLoading(true)
     setMessage('')
     const { error } = await supabase.auth.signUp({
@@ -106,6 +113,12 @@ function App() {
   async function signOut() {
     await supabase.auth.signOut()
     setMessage('已登出')
+  }
+
+  function changeAuthMode(mode) {
+    setAuthMode(mode)
+    setMessage('')
+    setConfirmPassword('')
   }
 
   async function addRecord(event) {
@@ -237,15 +250,29 @@ function App() {
           <p className="auth-intro">安住當下，記錄每一次誦經與叩首。</p>
         </section>
         <section className="panel auth-card">
-          <h2>登入紀錄</h2>
-          <form className="form-stack">
-            <label>顯示名稱<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="註冊時填寫" /></label>
+          <div className="auth-tabs" role="tablist" aria-label="帳號操作">
+            <button type="button" className={authMode === 'login' ? 'active' : ''} onClick={() => changeAuthMode('login')}>登入</button>
+            <button type="button" className={authMode === 'register' ? 'active' : ''} onClick={() => changeAuthMode('register')}>註冊</button>
+          </div>
+          <h2>{authMode === 'login' ? '歡迎回來' : '建立修行帳號'}</h2>
+          <form className="form-stack" onSubmit={authMode === 'login' ? signIn : signUp}>
+            {authMode === 'register' && <label>顯示名稱<input value={displayName} onChange={(e) => setDisplayName(e.target.value)} placeholder="你的名稱" required /></label>}
             <label>Email<input type="email" value={email} onChange={(e) => setEmail(e.target.value)} placeholder="name@example.com" required /></label>
-            <label>密碼<input type="password" value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 個字元" minLength="6" required /></label>
-            <div className="actions">
-              <button type="submit" onClick={signIn} disabled={loading}>登入</button>
-              <button type="submit" className="outline" onClick={signUp} disabled={loading}>註冊</button>
-            </div>
+            <label>
+              密碼
+              <input type={showPassword ? 'text' : 'password'} value={password} onChange={(e) => setPassword(e.target.value)} placeholder="至少 6 個字元" minLength="6" autoComplete={authMode === 'login' ? 'current-password' : 'new-password'} required />
+            </label>
+            {authMode === 'register' && (
+              <label>
+                再次確認密碼
+                <input type={showPassword ? 'text' : 'password'} value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} placeholder="再輸入一次密碼" minLength="6" autoComplete="new-password" required />
+              </label>
+            )}
+            <label className="show-password">
+              <input type="checkbox" checked={showPassword} onChange={(e) => setShowPassword(e.target.checked)} />
+              顯示我輸入的密碼
+            </label>
+            <button type="submit" className="auth-submit" disabled={loading}>{authMode === 'login' ? '登入' : '確認註冊'}</button>
           </form>
           {message && <p className="message">{message}</p>}
         </section>

@@ -90,8 +90,12 @@ input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px rgb(196 138 53 / 
 .auth-logo { width: 132px; height: 132px; margin-bottom: 22px; object-fit: contain; filter: drop-shadow(0 12px 20px rgb(80 48 25 / 15%)); }
 .auth-card h2 { margin-bottom: 24px; }
 .form-stack { display: grid; gap: 16px; }
-.actions { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.actions .outline { color: var(--red); background: #fff; border: 1px solid #cdaaa1; }
+.auth-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; margin-bottom: 25px; padding: 4px; border-radius: 12px; background: #f1e7da; }
+.auth-tabs button { padding: 9px; border-radius: 9px; color: #806b5d; background: transparent; font-weight: 700; }
+.auth-tabs button.active { color: #743a2f; background: #fffdf8; box-shadow: 0 3px 9px rgb(70 43 24 / 10%); }
+.show-password { display: flex !important; align-items: center; gap: 9px !important; width: fit-content; color: var(--muted) !important; font-size: .8rem !important; font-weight: 500 !important; cursor: pointer; }
+.show-password input { width: 17px; height: 17px; margin: 0; padding: 0; accent-color: var(--red); }
+.auth-submit { width: 100%; padding: 14px 24px; border-radius: 12px; color: #fff; background: var(--red); font-weight: 700; }
 
 @media (max-width: 780px) {
   .page { width: min(100% - 20px, 1120px); padding-top: 26px; }
