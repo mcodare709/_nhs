@@ -1,5 +1,6 @@
-import { useCallback, useEffect, useMemo, useState } from 'react'
+import { useCallback, useEffect, useState } from 'react'
 import { supabase } from './supabase'
+import { normalisePracticeTotals } from './practiceTotals'
 import './App.css'
 
 const asCount = (value) => Math.max(0, Math.floor(Number(value) || 0))
@@ -15,6 +16,7 @@ function App() {
   const [profile, setProfile] = useState(null)
   const [profiles, setProfiles] = useState({})
   const [records, setRecords] = useState([])
+  const [globalTotals, setGlobalTotals] = useState({ scripture: 0, prostration: 0 })
   const [displayName, setDisplayName] = useState('')
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -31,13 +33,14 @@ function App() {
 
   const loadData = useCallback(async (userId) => {
     setLoading(true)
-    const [profileResult, recordsResult, profilesResult] = await Promise.all([
+    const [profileResult, recordsResult, profilesResult, totalsResult] = await Promise.all([
       supabase.from('profiles').select('display_name, role').eq('id', userId).single(),
       supabase
         .from('records')
         .select('id, user_id, scripture_count, prostration_count, created_at, updated_at')
         .order('created_at', { ascending: false }),
       supabase.from('profiles').select('id, display_name'),
+      supabase.rpc('get_global_practice_totals'),
     ])
     setLoading(false)
 
@@ -52,6 +55,11 @@ function App() {
     setProfiles(
       Object.fromEntries((profilesResult.data ?? []).map((item) => [item.id, item.display_name])),
     )
+    if (totalsResult.error) {
+      setMessage(`全體總數載入失敗：${totalsResult.error.message}`)
+    } else {
+      setGlobalTotals(normalisePracticeTotals(totalsResult.data))
+    }
   }, [])
 
   useEffect(() => {
@@ -67,19 +75,9 @@ function App() {
     else {
       setProfile(null)
       setRecords([])
+      setGlobalTotals({ scripture: 0, prostration: 0 })
     }
   }, [session, loadData])
-
-  const totals = useMemo(
-    () => records.reduce(
-      (sum, record) => ({
-        scripture: sum.scripture + record.scripture_count,
-        prostration: sum.prostration + record.prostration_count,
-      }),
-      { scripture: 0, prostration: 0 },
-    ),
-    [records],
-  )
 
   async function signUp(event) {
     event.preventDefault()
@@ -209,8 +207,8 @@ function App() {
     const rows = [
       ['修行紀錄報表'],
       ['匯出時間', generatedAt.toLocaleString('zh-TW')],
-      ['誦經總計（遍）', totals.scripture],
-      ['叩首總計（次）', totals.prostration],
+      ['誦經總計（遍）', globalTotals.scripture],
+      ['叩首總計（次）', globalTotals.prostration],
       [],
       ['日期', '時間', '使用者', '帳號 ID', '誦經（遍）', '叩首（次）'],
       ...records.map((record) => {
@@ -331,11 +329,11 @@ function App() {
       <section className="totals" aria-label="累計總數">
         <article className="total-card scripture">
           <div className="total-icon">經</div>
-          <div><p>誦經累計</p><strong>{formatCount(totals.scripture)}</strong><span>遍</span></div>
+          <div><p>全體誦經累計</p><strong>{formatCount(globalTotals.scripture)}</strong><span>遍</span></div>
         </article>
         <article className="total-card prostration">
           <div className="total-icon">禮</div>
-          <div><p>叩首累計</p><strong>{formatCount(totals.prostration)}</strong><span>次</span></div>
+          <div><p>全體叩首累計</p><strong>{formatCount(globalTotals.prostration)}</strong><span>次</span></div>
         </article>
       </section>
 
